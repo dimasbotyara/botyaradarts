@@ -31,7 +31,7 @@ class GameManager:
             if mode == C.MODE_501:
                 p.remaining_score = 501
                 p.starting_score = 501
-                p.total_score = 501
+                p.total_score = 0  # очки, набранные игроком (501 - remaining)
             self.players.append(p)
 
         self.turn_order = self._build_turn_order()
@@ -145,9 +145,8 @@ class GameManager:
                 p.current_round_points += income_delta
                 self.floating_texts.append((f"+{income_delta}", p))
 
-        base = self.darts_per_turn_base + p.perm_extra_darts + p.extra_darts_bonus
-        p.darts_remaining = max(1, base)
-        p.extra_darts_bonus = 0
+        # Не пересчитываем дротики с нуля — apply_fn уже обновил darts_remaining.
+        # Пересчёт игнорировал уже потреблённый pending_dart_penalty.
         p.darts_total_this_turn = p.darts_remaining
         self.awaiting_upgrade = False
 
@@ -289,15 +288,22 @@ class GameManager:
         if hit.ring == "single" and player.single_bonus > 0:
             points += player.single_bonus
             player.single_bonus = 0
+        if player.gravity and hit.ring == "single":
+            points = int(points * 1.6)
+        points = int(round(points * player.turn_multiplier))
 
         player.remaining_score -= points
         if player.remaining_score < 0:
             player.remaining_score += points
+            player.darts_remaining = 0  # перебор отменяет весь ход
+            player.register_throw(0, hit.ring)
+            self.last_hits.append((pos, player.color))
             self.floating_texts.append(("Перебор!", player))
         elif player.remaining_score == 0:
             player.register_throw(points, hit.ring)
             player.darts_remaining -= 1
             self.last_hits.append((pos, player.color))
+            player.total_score = player.starting_score - player.remaining_score
             self._finish_game()
             return
         else:
@@ -305,7 +311,7 @@ class GameManager:
             player.darts_remaining -= 1
             self.last_hits.append((pos, player.color))
 
-        player.total_score = player.remaining_score
+        player.total_score = player.starting_score - player.remaining_score
 
     def skip_turn(self):
         if self.game_over or self.awaiting_upgrade:
