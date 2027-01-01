@@ -63,6 +63,12 @@ def _fx_steal_from_leader(n):
         leader = max(others, key=lambda p: p.total_score)
         effective = max(0, int(round(n * (1 - leader.perm_shield))))
         steal = min(effective, leader.total_score)
+        # Зеркальный щит: вор теряет столько же, сколько украл
+        if leader.mirror_shield and steal > 0:
+            loss = min(steal, player.total_score)
+            player.total_score -= loss
+            game.floating_texts.append((f"Зеркало! -{loss}", player))
+            return
         leader.total_score -= steal
         player.total_score += steal
         player.current_round_points += steal
@@ -322,16 +328,6 @@ def _fx_bonus_for_single(n):
     """Следующий бросок в сингл даст на n очков больше."""
     def fn(game, player):
         player.single_bonus = getattr(player, 'single_bonus', 0) + n
-    return fn
-    
-def _fx_flat_bonus_and_dart(bonus, darts):
-    """Сразу +bonus очков и +darts дротиков в этом ходе."""
-    def fn(game, player):
-        player.total_score += bonus
-        player.current_round_points += bonus
-        player.extra_darts_bonus += darts
-        player.darts_remaining += darts
-        game.floating_texts.append((f"+{bonus} и +{darts} дрот.", player))
     return fn
 
 
